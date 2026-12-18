@@ -25,6 +25,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -50,6 +52,11 @@ private val PX_PER_SECOND = 20.dp
 private val MIN_BLOCK = 24.dp
 private val HANDLE = 16.dp
 private val STRIP_HEIGHT = 72.dp
+
+// Forward steps up to this size while playing are playback, not a seek (the playhead is polled every 50 ms).
+private const val MAX_PLAYBACK_TICK_US = 250_000L
+// Rebuilding the player after an edit can shift the paused playhead by under a millisecond.
+private const val MAX_REBUILD_DRIFT_US = 1_000L
 
 @Composable
 fun TimelineStrip(
@@ -78,9 +85,26 @@ fun TimelineStrip(
     var viewportPx by remember { mutableIntStateOf(0) }
     val playheadX = geometry.globalUsToX(playheadUs)
 
-    // Keep the playhead on screen during playback.
-    LaunchedEffect(playheadX, isPlaying) {
-        if (isPlaying && viewportPx > 0 && (playheadX < scroll.value || playheadX > scroll.value + viewportPx)) {
+    var lastPlayheadUs by remember { mutableLongStateOf(playheadUs) }
+    var seekedFromStrip by remember { mutableStateOf(false) }
+    val seekFromStrip: (Long) -> Unit = { seekedFromStrip = true; onSeek(it) }
+
+    // Center the strip on seeks from the player's seek bar, and page it during playback when the
+    // playhead runs off screen. Taps on the strip itself never scroll it. Keyed on time, not x,
+    // so trimming (which moves x) doesn't scroll the strip under the finger.
+    LaunchedEffect(playheadUs) {
+        val jumpUs = playheadUs - lastPlayheadUs
+        lastPlayheadUs = playheadUs
+        if (seekedFromStrip) {
+            seekedFromStrip = false
+            return@LaunchedEffect
+        }
+        if (viewportPx == 0) return@LaunchedEffect
+        val seeked = jumpUs < 0 || jumpUs > if (isPlaying) MAX_PLAYBACK_TICK_US else MAX_REBUILD_DRIFT_US
+        val offScreen = playheadX < scroll.value || playheadX > scroll.value + viewportPx
+        if (seeked) {
+            scroll.scrollTo((playheadX - viewportPx / 2f).roundToInt().coerceIn(0, scroll.maxValue))
+        } else if (isPlaying && offScreen) {
             scroll.scrollTo((playheadX - viewportPx * 0.2f).roundToInt().coerceAtLeast(0))
         }
     }
@@ -96,7 +120,7 @@ fun TimelineStrip(
             Modifier
                 .width(with(density) { geometry.totalWidth.toDp() })
                 .fillMaxHeight()
-                .pointerInput(Unit) { detectTapGestures(onTap = { onSeek(currentGeometry.xToGlobalUs(it.x)) }) },
+                .pointerInput(Unit) { detectTapGestures(onTap = { seekFromStrip(currentGeometry.xToGlobalUs(it.x)) }) },
         ) {
             project.segments.forEachIndexed { index, segment ->
                 key(segment.id) {
@@ -107,7 +131,7 @@ fun TimelineStrip(
                         selected = segment.id == selectedId,
                         missing = segment.sourceUri in missingUris,
                         thumbnails = thumbnails,
-                        onSeek = onSeek,
+                        onSeek = seekFromStrip,
                         onSelect = onSelect,
                         onTrimStart = onTrimStart,
                         onTrimEnd = onTrimEnd,
