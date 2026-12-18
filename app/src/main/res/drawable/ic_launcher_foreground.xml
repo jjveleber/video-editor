@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Film frame (inside the 66dp safe zone) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,34h48v40h-48z" />
+    <path
+        android:fillColor="#1F3A5F"
+        android:pathData="M34,38h40v32h-40z" />
+    <!-- Sprocket holes -->
+    <path
+        android:fillColor="#1F3A5F"
+        android:pathData="M31.5,37h1.5v3h-1.5z M31.5,43h1.5v3h-1.5z M31.5,49h1.5v3h-1.5z M31.5,55h1.5v3h-1.5z M31.5,61h1.5v3h-1.5z M31.5,67h1.5v3h-1.5z M75,37h1.5v3h-1.5z M75,43h1.5v3h-1.5z M75,49h1.5v3h-1.5z M75,55h1.5v3h-1.5z M75,61h1.5v3h-1.5z M75,67h1.5v3h-1.5z" />
+    <!-- Play triangle -->
+    <path
+        android:fillColor="#FFC857"
+        android:pathData="M48,45l18,9l-18,9z" />
+</vector>
