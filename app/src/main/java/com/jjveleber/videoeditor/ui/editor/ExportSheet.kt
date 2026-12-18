@@ -1,9 +1,14 @@
 package com.jjveleber.videoeditor.ui.editor
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jjveleber.videoeditor.export.ExportController
 import com.jjveleber.videoeditor.export.ExportService
@@ -45,7 +51,15 @@ fun ExportSheet(project: Project, onDismiss: () -> Unit) {
         ExportController.reset()
         onDismiss()
     }
-    val start = { ExportService.start(context, planComposition(project, quality)) }
+    val startExport = { ExportService.start(context, planComposition(project, quality)) }
+    // Denying the notification permission only hides the notifications: the export still runs.
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { startExport() }
+    val start = {
+        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        if (needsPermission) permission.launch(Manifest.permission.POST_NOTIFICATIONS) else startExport()
+    }
 
     ModalBottomSheet(onDismissRequest = close) {
         Column(

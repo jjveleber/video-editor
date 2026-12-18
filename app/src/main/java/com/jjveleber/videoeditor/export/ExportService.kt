@@ -58,7 +58,7 @@ class ExportService : Service() {
                 }
                 ExportState.Done(uri.toString())
             } catch (e: CancellationException) {
-                ExportController.update(ExportState.Failed("Export cancelled"))
+                ExportController.failIfRunning("Export cancelled")
                 throw e
             } catch (e: Exception) {
                 ExportState.Failed(e.message ?: "Export failed")
@@ -69,6 +69,15 @@ class ExportService : Service() {
             stopSelf()
         }
         return START_NOT_STICKY
+    }
+
+    /** Android 15 ends a dataSync foreground service after its time budget; stop in time or the app crashes. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        job?.cancel()
+        ExportController.failIfRunning("Export timed out")
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        notifications.notify(RESULT_ID, resultNotification(ExportState.Failed("Export timed out")))
+        stopSelf()
     }
 
     override fun onDestroy() {

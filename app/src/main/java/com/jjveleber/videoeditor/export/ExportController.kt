@@ -31,6 +31,13 @@ object ExportController {
         _state.value = state
     }
 
+    /** Fails a running export with [message]; any other state (a result already reported) is left as it is. */
+    fun failIfRunning(message: String): Boolean {
+        if (_state.value !is ExportState.Running) return false
+        update(ExportState.Failed(message))
+        return true
+    }
+
     fun reset() {
         if (_state.value !is ExportState.Running) _state.value = ExportState.Idle
     }
